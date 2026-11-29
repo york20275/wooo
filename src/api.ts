@@ -314,6 +314,14 @@ api.post('/human/verify', async (c) => {
 });
 
 // ---------- 動態牆 ----------
+// 健康檢查：只回報排程是否正常、排到哪天（不含文章內容）
+api.get('/health', async (c) => {
+  const q = await c.env.DB.prepare("SELECT COUNT(*) AS n, MAX(publish_at) AS t FROM post_queue WHERE posted_id IS NULL").first<{ n: number; t: number | null }>();
+  const seeded = (await c.env.DB.prepare("SELECT key FROM settings WHERE key LIKE 'seeded_%'").all<{ key: string }>()).results.map((r) => r.key.slice(7));
+  const last = await c.env.DB.prepare('SELECT MAX(created_at) AS t FROM posts').first<{ t: number | null }>();
+  return c.json({ ok: true, queue: q?.n || 0, until: q?.t ? new Date(q.t + 8 * 3600_000).toISOString().slice(0, 10) : null, seeded, last_post_min: last?.t ? Math.round((Date.now() - last.t) / 60000) : null });
+});
+
 api.get('/feed', async (c) => {
   const tab = c.req.query('tab') === 'following' ? 'following' : c.req.query('tab') === 'latest' ? 'latest' : 'hot';
   const before = Number(c.req.query('before') || 0);
