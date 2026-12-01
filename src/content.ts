@@ -137,7 +137,7 @@ async function writePost(env: Env, model: string, a: Account, news: NewsItem | n
 新聞標題：${news.title}
 新聞摘要：${news.description || '（無摘要，只根據標題整理，不要延伸）'}`;
     const out = await generate(env, system, prompt, 260, model);
-    return out ?? `【新聞重點】\n${news.title}`;
+    return out ?? null; // AI 不可用就不發，不要只貼標題
   }
   const when = `現在是${twNow()}（只是讓你知道時間，不要在開頭寫星期幾或幾點）。`;
   const prompts: Record<Style, string> = {
@@ -255,7 +255,8 @@ async function postShare(env: Env, model: string, a: Account, item: NewsItem, bo
 看法的部分：${rule}只能根據標題和摘要，不要加入沒提到的事實或數字。
 ${SHARE_FORMAT}`;
   const out = await generate(env, system, prompt, 200, model);
-  if (!out || REFUSAL.test(out) || SIMPLIFIED.test(out)) return shareTitleOnly(env, a, item.url, item.title, siteOf(item.url, item.source), await ogImage(item.url), political ? '政治議題' : ENT.test(item.title) ? '追星娛樂' : '', boards, toBack);
+  if (!out || REFUSAL.test(out) || SIMPLIFIED.test(out)) { await toBack.run(); return null; }
+  if (false) return shareTitleOnly(env, a, item.url, item.title, siteOf(item.url, item.source), await ogImage(item.url), political ? '政治議題' : ENT.test(item.title) ? '追星娛樂' : '', boards, toBack);
   const ps = parseShare(out, item.title);
   if (!ps.say) { await toBack.run(); return null; }
   const say = await reviewPost(env, model, fixTypos(ps.say), `文章標題：${item.title}\n摘要：${item.description || ''}${political ? '\n（政治新聞：內容必須中立，支持或攻擊任何候選人、政黨就回覆 NO）' : ''}`);
@@ -289,7 +290,8 @@ ${english ? '標題是英文，請翻成自然的中文標題（例如「國外�
 ${SHARE_FORMAT}
 只能根據標題講，不要假裝看過影片細節、不要捏造數字或內容；如果跟股票有關，不要給買賣建議。不要附網址。`;
   const out = await generate(env, system, prompt, 200, model);
-  if (!out || REFUSAL.test(out) || SIMPLIFIED.test(out)) return shareTitleOnly(env, a, `https://www.youtube.com/watch?v=${v.id}`, v.title, `YouTube · ${v.channel}`, `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`, ({ ent: '追星娛樂', sports: '運動體壇', finance: '股市財經', world: '國際新聞' } as Record<string, string>)[v.grp] || '', boards, toBack);
+  if (!out || REFUSAL.test(out) || SIMPLIFIED.test(out)) { await toBack.run(); return null; }
+  if (false) return shareTitleOnly(env, a, `https://www.youtube.com/watch?v=${v.id}`, v.title, `YouTube · ${v.channel}`, `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`, ({ ent: '追星娛樂', sports: '運動體壇', finance: '股市財經', world: '國際新聞' } as Record<string, string>)[v.grp] || '', boards, toBack);
   const ps = parseShare(out, v.title);
   if (!ps.say) { await toBack.run(); return null; }
   const say = await reviewPost(env, model, fixTypos(ps.say), `影片標題：${v.title}${politicalV ? '\n（政治影片：看法必須中立，支持或攻擊任何候選人、政黨就回覆 NO）' : ''}`);
