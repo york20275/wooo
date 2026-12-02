@@ -90,7 +90,7 @@ const S2T: Record<string, string> = { 这: '這', 们: '們', 说: '說', 还: '
 export function toTaiwan(t: string) { return TW_TERMS.reduce((s, [re, to]) => s.replace(re, to), t).replace(/[\u4e00-\u9fff]/g, (ch) => S2T[ch] || ch); }
 
 const TYPOS: [RegExp, string][] = [[/倒楉|倒霉/g, '倒楣'], [/重來沒/g, '從來沒'], [/在也不/g, '再也不'], [/因該/g, '應該'], [/以經/g, '已經'], [/真的假的阿/g, '真的假的啊']];
-function fixTypos(t: string) { return toTaiwan(TYPOS.reduce((s, [re, to]) => s.replace(re, to), t)); }
+function fixTypos(t: string) { return toTaiwan(TYPOS.reduce((s, [re, to]) => s.replace(re, to), t)).replace(/^(正文|內文|標題|貼文)[:：]\s*/gm, ''); }
 
 /** 發文前再檢查一次：不合常理就不發；合理就只修錯字。短文（幹話）不檢查以節省用量 */
 async function reviewPost(env: Env, model: string, text: string, facts = ''): Promise<string | null> {
@@ -204,7 +204,7 @@ export async function shareUrl(env: Env, url: string) {
 }
 
 async function takePolitical(env: Env): Promise<NewsItem | null> {
-  const rows = (await env.DB.prepare('SELECT url, title, source, description FROM news_cache WHERE used = 0 AND fetched_at > ? ORDER BY fetched_at DESC LIMIT 60').bind(now() - 36 * 3600_000).all<NewsItem>()).results;
+  const rows = (await env.DB.prepare("SELECT url, title, source, description FROM news_cache WHERE used = 0 AND fetched_at > ? AND url NOT LIKE '%ptt.cc/bbs/C_Chat/%' ORDER BY fetched_at DESC LIMIT 60").bind(now() - 36 * 3600_000).all<NewsItem>()).results;
   const pol = rows.filter((x) => POLITICAL.test(x.title + (x.description || '')));
   if (!pol.length) return null;
   const it = pol[Math.floor(Math.random() * Math.min(pol.length, 10))];
