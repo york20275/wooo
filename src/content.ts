@@ -530,6 +530,7 @@ async function runCommentTick(env: Env, s: Record<string, string>) {
 /** 遊戲推坑小站：中立的遊戲推薦帳號，每天兩篇——一篇介紹合作工作室的作品（標明【工作室作品】），一篇轉貼其他獨立遊戲的影片 */
 const STUDIO_GAMES: { title: string; facts: string; url: string; img: string }[] = [
   // nantwstudio.com 作品（墨仔系列和其他原創交錯排）
+  { title: '政壇大亂鬥 POLITICAL BRAWL', facts: '以政治人物為角色原型的格鬥遊戲，把不同人物化身為格鬥角色對決，每個角色有不同造型和戰鬥風格，各有 3 招專屬技能和 1 招超必殺技；v0.9 測試版，網頁免安裝，手機電腦都能玩；免費遊玩（介紹時不要點名任何真實政治人物或政黨，也不要評論任何陣營）', url: 'https://nantwstudio.com/games/political-brawl', img: 'https://nantwstudio.com/img/6d91685f9c122d6a.webp' },
   { title: '台灣爭霸 Taiwan Conquest', facts: '用真實台灣地圖搶地盤的像素風多人策略遊戲，從家鄉的鄉鎮起家，蓋基地、練兵、打怪、攻城，跟全台玩家爭霸；台澎金馬 368 個鄉鎮，離島要坐船才能打；支援 Android、PC、網頁；免費遊玩', url: 'https://nantwstudio.com/games/taiwan-conquest', img: 'https://img.itch.zone/aW1nLzMxMzcxMzQ3LmpwZw==/original/%2FE5mAg.jpg' },
   { title: '啵啵墨仔 Pop Pop Inkies', facts: '原創萌菌人在台灣街景的格子場地放彩墨球，炸開成十字的墨會把人困住，隊友碰一下能救、敵人碰一下淘汰；20 張地圖、10 個角色，冒險模式、連線 2～8 人對戰、天梯排行榜；支援 Android、PC、網頁；免費遊玩', url: 'https://nantwstudio.com/games/ink-pop-arena', img: 'https://nantwstudio.com/play/ink-pop-arena/cover.jpg' },
   { title: '幣圈人生 Coin Life', facts: '60 種原創虛擬幣、全服同步行情與新聞事件，簽到領薪水、買房收租、處理人生事件，再到大廳和朋友 15 分鐘 PK；所有資產都是遊戲數值，不能兌換現金；網頁版可玩；免費遊玩', url: 'https://nantwstudio.com/games/coin-life', img: 'https://nantwstudio.com/img/210f2f662ac6f84b.webp' },
@@ -606,7 +607,10 @@ export async function runGamePicks(env: Env, slot: 'studio' | 'indie', force = f
     const target = isIndie && indie ? [{ ...indie, content_group: 'game' }] : boards;
     return { posted: await postVideo(env, model, a, v, target, toBack) };
   }
-  const idx = Number(s.studio_games_idx || 0) % STUDIO_GAMES.length;
+  const rot = Number(s.studio_games_idx || 0) % STUDIO_GAMES.length;
+  // 新加入的作品先插隊發一次（成功發出才記在 settings，輪替順序不受影響）
+  const jump = s['studio_first_political-brawl'] ? -1 : STUDIO_GAMES.findIndex((x) => x.url.endsWith('/political-brawl'));
+  const idx = jump >= 0 ? jump : rot;
   const g = STUDIO_GAMES[idx];
   const prompt = `用推薦帳號的口吻介紹一款遊戲，輕鬆、講重點，像在跟大家說「這款可以看看」。不要寫成自己玩過的心得（不要用「最近在玩」「我玩了」「真的很好玩」這類說法），也不要替遊戲打分數或說別人評價很好。
 遊戲：${g.title}
@@ -623,7 +627,9 @@ export async function runGamePicks(env: Env, slot: 'studio' | 'indie', force = f
     env.DB.prepare("INSERT INTO posts (id, user_id, text, link_url, link_title, link_site, link_image, community_id, source, created_at) VALUES (?, 'u_gamepicks', ?, ?, ?, ?, ?, ?, 'content', ?)")
       .bind(id, text, g.url, g.title, g.url.includes('itch.io') ? 'itch.io · NanStudioTw' : 'nantwstudio.com', g.img, indie?.id ?? null, now()),
     env.DB.prepare("UPDATE users SET last_posted_at = ? WHERE id = 'u_gamepicks'").bind(now()),
-    env.DB.prepare("INSERT INTO settings (key, value) VALUES ('studio_games_idx', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(String(idx + 1)),
+    jump >= 0
+      ? env.DB.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('studio_first_political-brawl', ?)").bind(String(now()))
+      : env.DB.prepare("INSERT INTO settings (key, value) VALUES ('studio_games_idx', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(String(rot + 1)),
     ...(indie ? [env.DB.prepare('UPDATE communities SET post_count = post_count + 1 WHERE id = ?').bind(indie.id)] : []),
   ]);
   return { posted: id, game: g.title };
