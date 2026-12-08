@@ -3,7 +3,7 @@
 
 async function adminPage(tab) {
   if (!S.me || S.me.role !== 'gm') { shell('', h('main', { class: 'main' }, h('div', { class: 'empty glass' }, '只有 GM 可以使用後台'))); return; }
-  const tabs = [['dashboard', '儀表板'], ['users', '用戶管理'], ['posts', '內容管理'], ['reports', '檢舉處理'], ['appeals', '申訴'], ['boards', '分類版'], ['content', '✦ 內容帳號'], ['queue', '排程發文'], ['news', '新聞來源'], ['server', '伺服器'], ['audit', '操作紀錄']];
+  const tabs = [['dashboard', '儀表板'], ['users', '用戶管理'], ['posts', '內容管理'], ['reports', '檢舉處理'], ['appeals', '申訴'], ['boards', '分類版'], ['content', '✦ 內容帳號'], ['queue', '排程發文'], ['shop', '衣窩商城'], ['news', '新聞來源'], ['server', '伺服器'], ['audit', '操作紀錄']];
   const nav = h('nav', { 'aria-label': '後台選單' },
     h('a', { href: '/', style: 'margin-bottom:12px' }, '← 回到網站'),
     tabs.map(([k, l]) => h('a', { href: k === 'dashboard' ? '/admin' : `/admin/${k}`, class: tab === k ? 'active' : '' }, l)));
@@ -66,6 +66,34 @@ function meter(label, value, limit, fmtV = (x) => x.toLocaleString()) {
 }
 
 const ADMIN = {
+  async shop(main) {
+    const d = await api('GET', '/api/admin/shop/status');
+    const p = d.products;
+    const msg = h('span', { class: 'muted' });
+    const toggle = sw(d.enabled, async (on) => {
+      if (on && !p.real && !confirm('目前沒有任何正式商品，開放後商城會是空的。確定要開放嗎？')) throw new Error('已取消');
+      await api('PATCH', '/api/admin/settings', { shop_enabled: on ? '1' : '0' });
+      toast(on ? '衣窩商城已開放' : '衣窩商城已關閉（只有 GM 能預覽）');
+    }, '衣窩商城總開關');
+    const btn = (label, path, confirmText) => h('button', { class: 'btn small ghost', onclick: async () => {
+      if (confirmText && !confirm(confirmText)) return;
+      try { const r = await api('POST', path); msg.textContent = JSON.stringify(r); ADMIN.shop(main); } catch (e) { msg.textContent = e.message; }
+    } }, label);
+    main.replaceChildren(
+      h('h1', null, '衣窩商城'),
+      h('section', { class: 'card glass' },
+        h('div', { class: 'row', style: 'justify-content:space-between' }, h('div', null, h('b', null, '商城總開關'), h('p', { class: 'muted', style: 'margin:4px 0 0' }, '關閉時只有 GM 能預覽 /shop，其他人看到 404；不影響社群。測試商品只在預覽時出現。')), toggle),
+        h('p', null, h('a', { class: 'btn small', href: '/shop', target: '_blank' }, '開啟商城預覽 →'))),
+      h('section', { class: 'card glass' }, h('h2', null, '商品'),
+        table(['項目', '數量'], [
+          ['正式商品', p.real], ['　女裝', p.women], ['　男裝', p.men], ['測試商品（Mock）', p.test], ['近 7 天導購點擊', d.clicks7], ['會員收藏', d.favorites],
+        ].map(([a, b]) => h('tr', null, h('td', null, a), h('td', null, String(b))))),
+        h('div', { class: 'row', style: 'gap:8px;margin-top:12px' }, btn('重新產生測試商品', '/api/admin/shop/mock-seed'), btn('刪除全部測試商品', '/api/admin/shop/mock-clear', '確定刪除全部測試商品？正式商品不受影響。'), msg)),
+      h('section', { class: 'card glass' }, h('h2', null, '近 7 天熱門點擊'),
+        d.top.length ? table(['商品', '點擊'], d.top.map((r) => h('tr', null, h('td', null, h('a', { href: `/shop/product/${r.id}`, target: '_blank' }, r.title)), h('td', null, String(r.n))))) : h('p', { class: 'muted' }, '還沒有點擊紀錄')),
+      h('section', { class: 'card glass' }, h('h2', null, '聯盟平台'),
+        h('p', { class: 'muted' }, '目前只有測試用的 Mock Provider。Awin（YesStyle、Stylevana、LOOKFANTASTIC、Myprotein）審核通過、拿到 API 憑證後，會在這裡加入正式商品同步。')));
+  },
   async queue(main) {
     const [d, bd] = await Promise.all([api('GET', '/api/admin/content/queue'), api('GET', '/api/communities')]);
     const boards = bd.communities || bd;

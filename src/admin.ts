@@ -1,3 +1,4 @@
+import { shopStatus, seedMock, clearMock } from './shop';
 import { Hono } from 'hono';
 import type { AppEnv, User } from './env';
 import { getSettings, logAudit, now, setSetting, twDay } from './env';
@@ -211,7 +212,7 @@ admin.patch('/content/:id', async (c) => {
 });
 
 const EDITABLE = ['content_enabled', 'daily_posts', 'interact_like', 'interact_comment', 'old_posts_mode',
-  'group_news', 'group_game', 'group_mixed', 'group_fun', 'paused_until', 'newsdata_key', 'rss_feeds', 'feed_content_ratio', 'ai_model', 'photo_ratio', 'pexels_key', 'pixabay_key', 'community_ratio', 'daily_poll', 'adult_ratio', 'comment_min', 'comment_max', 'comment_model', 'group_commenter', 'hot_topics', 'cf_plan', 'video_ratio', 'share_ratio', 'issue_poll', 'horoscope', 'game_picks', 'ai_daily_cap', 'politics_boost_until', 'studio_games_idx', 'lol_news'];
+  'group_news', 'group_game', 'group_mixed', 'group_fun', 'paused_until', 'newsdata_key', 'rss_feeds', 'feed_content_ratio', 'ai_model', 'photo_ratio', 'pexels_key', 'pixabay_key', 'community_ratio', 'daily_poll', 'adult_ratio', 'comment_min', 'comment_max', 'comment_model', 'group_commenter', 'hot_topics', 'cf_plan', 'video_ratio', 'share_ratio', 'issue_poll', 'horoscope', 'game_picks', 'ai_daily_cap', 'politics_boost_until', 'studio_games_idx', 'lol_news', 'shop_enabled'];
 export const AI_MODELS = ['', '@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct-fp8-fast', '@cf/meta/llama-4-scout-17b-16e-instruct'];
 admin.patch('/settings', async (c) => {
   const b = await c.req.json<Record<string, any>>();
@@ -427,6 +428,10 @@ admin.post('/content/fetch-videos', async (c) => { const part = Number(c.req.que
 admin.get('/content/news-sources', async (c) => c.json((await c.env.DB.prepare("SELECT source, substr(url, 1, instr(substr(url, 9), '/') + 8) AS host, MIN(url) AS sample, COUNT(*) AS n FROM news_cache GROUP BY source, host ORDER BY n DESC").all()).results));
 
 admin.post('/content/news-mark-used', async (c) => { const like = String(c.req.query('like') || ''); if (like.length < 8) throw new HttpError(400, 'like 太短'); const r = await c.env.DB.prepare('UPDATE news_cache SET used = 1 WHERE used = 0 AND url LIKE ?').bind(like).run(); return c.json({ marked: r.meta.changes }); });
+
+admin.get('/shop/status', async (c) => c.json(await shopStatus(c.env)));
+admin.post('/shop/mock-seed', async (c) => { await shopStatus(c.env); return c.json({ added: await seedMock(c.env) }); });
+admin.post('/shop/mock-clear', async (c) => c.json({ removed: await clearMock(c.env) }));
 
 admin.get('/server', async (c) => c.json(await serverStats(c.env)));
 

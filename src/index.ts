@@ -11,6 +11,7 @@ import { mod } from './moderation';
 import { features } from './features';
 import { handleCron } from './content';
 import { robots, sitemap, withOg } from './og';
+import { shop, shopApi } from './shop';
 
 const app = new Hono<AppEnv>();
 
@@ -58,6 +59,7 @@ app.onError((err, c) => {
 });
 
 app.route('/auth', auth);
+app.route('/api/shop', shopApi);
 app.route('/api/admin', admin);
 app.route('/api', mod);
 app.route('/api', features);
@@ -79,6 +81,7 @@ app.get('/img/*', async (c) => {
 });
 
 // 分享預覽（貼文、個人頁、相簿、標籤頁）
+app.route('/shop', shop);
 app.get('/p/:id', (c) => withOg(c.env, c.req.raw));
 app.get('/u/:handle', (c) => withOg(c.env, c.req.raw));
 app.get('/album/:id', (c) => withOg(c.env, c.req.raw));
