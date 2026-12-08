@@ -37,6 +37,9 @@ svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.5;
 .panel.w { background:#ebe4dc; }
 .panel.m { background:#2a2d31; color:#fff; }
 .panel.m .kick, .panel.m .sub { color:#b9bcc0; }
+.panel.has-img { background-image:linear-gradient(90deg,rgba(0,0,0,.45),rgba(0,0,0,0) 60%),var(--bg); background-size:cover; background-position:center top; color:#fff; }
+.panel.has-img .kick, .panel.has-img .sub { color:rgba(255,255,255,.85); }
+.panel.w.has-img:hover .go { background:#fff; color:var(--ink); border-color:#fff; }
 .panel strong { font-size:56px; font-weight:700; letter-spacing:.12em; line-height:1.1; }
 .panel .sub { font-size:15px; margin:8px 0 22px; color:#5d5853; }
 .panel .go { align-self:flex-start; font-size:13px; letter-spacing:.2em; padding:12px 30px; border:1px solid currentColor; transition:background .2s, color .2s; }
@@ -154,7 +157,7 @@ details p { margin:0 0 16px; color:#555; font-size:13px; line-height:1.9; }
   .tools .back { display:none; }
   .nav { grid-column:1 / -1; justify-content:space-around; gap:0; margin-top:6px; }
   .nav a { font-size:13px; padding:8px 0 6px; }
-  .panel { min-height:220px; padding:20px 16px; }
+  .panel { min-height:260px; padding:20px 16px; }
   .panel strong { font-size:30px; }
   .panel .kick { font-size:10px; letter-spacing:.2em; }
   .panel .sub { font-size:12px; margin:4px 0 14px; }

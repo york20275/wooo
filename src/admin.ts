@@ -212,13 +212,14 @@ admin.patch('/content/:id', async (c) => {
 });
 
 const EDITABLE = ['content_enabled', 'daily_posts', 'interact_like', 'interact_comment', 'old_posts_mode',
-  'group_news', 'group_game', 'group_mixed', 'group_fun', 'paused_until', 'newsdata_key', 'rss_feeds', 'feed_content_ratio', 'ai_model', 'photo_ratio', 'pexels_key', 'pixabay_key', 'community_ratio', 'daily_poll', 'adult_ratio', 'comment_min', 'comment_max', 'comment_model', 'group_commenter', 'hot_topics', 'cf_plan', 'video_ratio', 'share_ratio', 'issue_poll', 'horoscope', 'game_picks', 'ai_daily_cap', 'politics_boost_until', 'studio_games_idx', 'lol_news', 'shop_enabled'];
+  'group_news', 'group_game', 'group_mixed', 'group_fun', 'paused_until', 'newsdata_key', 'rss_feeds', 'feed_content_ratio', 'ai_model', 'photo_ratio', 'pexels_key', 'pixabay_key', 'community_ratio', 'daily_poll', 'adult_ratio', 'comment_min', 'comment_max', 'comment_model', 'group_commenter', 'hot_topics', 'cf_plan', 'video_ratio', 'share_ratio', 'issue_poll', 'horoscope', 'game_picks', 'ai_daily_cap', 'politics_boost_until', 'studio_games_idx', 'lol_news', 'shop_enabled', 'shop_banner_women', 'shop_banner_men'];
 export const AI_MODELS = ['', '@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct-fp8-fast', '@cf/meta/llama-4-scout-17b-16e-instruct'];
 admin.patch('/settings', async (c) => {
   const b = await c.req.json<Record<string, any>>();
   for (const [k, v] of Object.entries(b)) {
     if (!EDITABLE.includes(k)) continue;
     let val = String(v);
+    if ((k === 'shop_banner_women' || k === 'shop_banner_men') && val !== '' && !/^https:\/\/[^\s"'<>]+$/.test(val)) continue;
     if (k === 'adult_ratio' && !(Number(val) >= 0 && Number(val) <= 40)) continue;
     if ((k === 'comment_min' || k === 'comment_max') && !(Number(val) >= 0 && Number(val) <= 200)) continue;
     if (k === 'comment_model' && !AI_MODELS.includes(val)) continue;

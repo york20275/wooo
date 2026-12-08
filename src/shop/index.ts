@@ -237,6 +237,8 @@ shop.get('/ph/:file', async (c) => {
 shop.get('/', async (c) => {
   const u = c.get('user'); const a = await access(c.env, u);
   if (!a.ok) return notFoundPage(c);
+  const s = await getSettings(c.env.DB);
+  const bg = (k: string) => (/^https:\/\/[^\s"'<>()]+$/.test(s[k] || '') ? ` has-img" style="--bg:url('${esc(s[k])}')` : '');
   const [women, men, favs] = await Promise.all([
     listProducts(c.env, { gender: 'women', showTest: a.showTest, limit: 8 }),
     listProducts(c.env, { gender: 'men', showTest: a.showTest, limit: 4 }),
@@ -245,8 +247,8 @@ shop.get('/', async (c) => {
   const tiles = CATEGORIES.women.filter(([k]) => k !== 'acc').map(([k, t]) => `<a href="/shop/women?cat=${k}">${t}</a>`).join('')
     + `<a href="/shop/women?cat=acc">包包配件</a><a href="/shop/men">男裝全部</a>`;
   const body = `<section class="banner">
-<a class="panel w" href="/shop/women"><span class="kick">WOMEN</span><strong>女裝</strong><span class="sub">冬季穿搭・人氣新品</span><span class="go">立即選購</span></a>
-<a class="panel m" href="/shop/men"><span class="kick">MEN</span><strong>男裝</strong><span class="sub">簡約日常・質感單品</span><span class="go">立即選購</span></a>
+<a class="panel w${bg('shop_banner_women')}" href="/shop/women"><span class="kick">WOMEN</span><strong>女裝</strong><span class="sub">冬季穿搭・人氣新品</span><span class="go">立即選購</span></a>
+<a class="panel m${bg('shop_banner_men')}" href="/shop/men"><span class="kick">MEN</span><strong>男裝</strong><span class="sub">簡約日常・質感單品</span><span class="go">立即選購</span></a>
 </section>
 <div class="wrap">
 <nav class="cats" aria-label="熱門分類">${tiles}</nav>
@@ -395,5 +397,5 @@ export async function shopStatus(env: Env) {
     q('SELECT COUNT(*) AS n FROM shop_favorites'),
   ]);
   const top = (await env.DB.prepare('SELECT p.id, p.title, COUNT(*) AS n FROM shop_clicks c JOIN shop_products p ON p.id = c.product_id WHERE c.created_at > ? GROUP BY p.id ORDER BY n DESC LIMIT 10').bind(since).all()).results;
-  return { enabled: s.shop_enabled === '1', products: { real, test, women, men }, clicks7, favorites: favs, top };
+  return { enabled: s.shop_enabled === '1', products: { real, test, women, men }, clicks7, favorites: favs, top, banners: { shop_banner_women: s.shop_banner_women || '', shop_banner_men: s.shop_banner_men || '' } };
 }

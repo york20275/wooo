@@ -84,6 +84,17 @@ const ADMIN = {
       h('section', { class: 'card glass' },
         h('div', { class: 'row', style: 'justify-content:space-between' }, h('div', null, h('b', null, '商城總開關'), h('p', { class: 'muted', style: 'margin:4px 0 0' }, '關閉時只有 GM 能預覽 /shop，其他人看到 404；不影響社群。測試商品只在預覽時出現。')), toggle),
         h('p', null, h('a', { class: 'btn small', href: '/shop', target: '_blank' }, '開啟商城預覽 →'))),
+      (() => {
+        const f = (k, label) => { const i = h('input', { value: d.banners?.[k] || '', placeholder: 'https://… 模特兒照片網址（留空＝純色塊）', style: 'width:100%' }); return [h('label', { class: 'muted' }, label), i, k]; };
+        const rows = [f('shop_banner_women', '女裝主視覺照片'), f('shop_banner_men', '男裝主視覺照片')];
+        return h('section', { class: 'card glass' }, h('h2', null, '首頁主視覺'),
+          h('p', { class: 'muted' }, '請用有商用授權的照片（合作商店提供的官方宣傳圖，或 Pexels／Unsplash 這類可商用圖庫）；不要用 AI 生成圖。建議直式或 4:3，人物在右側。'),
+          ...rows.flatMap(([l, i]) => [l, i]),
+          h('button', { class: 'btn small', style: 'margin-top:10px', onclick: async () => {
+            const body = {}; rows.forEach(([, i, k]) => { body[k] = i.value.trim(); });
+            try { await api('PATCH', '/api/admin/settings', body); toast('主視覺已更新'); } catch (e) { toast(e.message); }
+          } }, '儲存'));
+      })(),
       h('section', { class: 'card glass' }, h('h2', null, '商品'),
         table(['項目', '數量'], [
           ['正式商品', p.real], ['　女裝', p.women], ['　男裝', p.men], ['測試商品（Mock）', p.test], ['近 7 天導購點擊', d.clicks7], ['會員收藏', d.favorites],
