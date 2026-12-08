@@ -752,6 +752,7 @@ export async function handleCron(env: Env, _cron: string) {
       const r = await env.DB.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)").bind(`seeded_${sb.batch}`, String(now())).run();
       if (r.meta.changes) await enqueuePosts(env, sb.items, sb.perDay, sb.batch).catch((e) => console.log('seed', String(e)));
     }
+    await spreadAprilBatch(env).catch((e) => console.log('spread b1209', String(e)));
   }
   // 每 30 分鐘通知搜尋引擎（IndexNow）收錄新文章
   if (m === 20 || m === 50) await pingIndexNow(env).catch((e) => console.log('indexnow', String(e)));
@@ -861,4 +862,23 @@ const AUTO_TAGS: [RegExp, string][] = [[/GTA|俠盜/i, '#GTA6'], [/BTS|防彈/i,
 export function autoTags(title: string, fallback: string) {
   const tags = AUTO_TAGS.filter(([re]) => re.test(title)).map(([, t]) => t).slice(0, 3);
   return (tags.length ? tags : [fallback]).join(' ');
+}
+
+/** b1209 是四月主題的文章：一次性把它們改排到 2027/4/3～4/30（清明、兒童節排在當天，母親節排月底） */
+async function spreadAprilBatch(env: Env) {
+  const flag = await env.DB.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('spread_b1209', ?)").bind(String(now())).run();
+  if (!flag.meta.changes) return;
+  const rows = (await env.DB.prepare("SELECT id FROM post_queue WHERE batch = 'b1209' AND posted_id IS NULL ORDER BY publish_at, id").all<{ id: string }>()).results;
+  const tw = (y: number, mo: number, d: number, h: number, mi: number) => Date.UTC(y, mo - 1, d, h - 8, mi);
+  const n = rows.length;
+  const stmts = rows.map((r, i) => {
+    let day: number;
+    if (i <= 1) day = 3; else if (i === 2) day = 4; else if (i === 3) day = 5;
+    else if (i >= n - 6) day = 28 + Math.floor((i - (n - 6)) / 2);
+    else day = 6 + Math.floor(((i - 4) * 22) / Math.max(1, n - 10));
+    const h = 9 + ((i * 5) % 13);
+    const mi = (i * 17) % 60;
+    return env.DB.prepare('UPDATE post_queue SET publish_at = ? WHERE id = ?').bind(tw(2027, 4, Math.min(day, 30), h, mi), r.id);
+  });
+  if (stmts.length) await env.DB.batch(stmts);
 }
