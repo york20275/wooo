@@ -105,7 +105,7 @@ export async function clearMock(env: Env) {
 
 // ---------- 小工具 ----------
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
-const ntd = (n: number) => 'NT$' + Math.round(n).toLocaleString('en-US');
+const ntd = (n: number) => 'NT$ ' + Math.round(n).toLocaleString('en-US');
 const isGm = (u: User | null) => !!u && u.role === 'gm';
 
 /** 前台能不能看：開放中所有人可看；未開放只有 GM 預覽。預覽時才顯示測試商品。 */
@@ -147,7 +147,7 @@ ${o.preview ? '<meta name="robots" content="noindex,nofollow">' : ''}
 ${o.canonical ? `<link rel="canonical" href="${esc(o.canonical)}">` : ''}
 <meta property="og:title" content="${esc(o.title)}"><meta property="og:description" content="${esc(o.desc || INTRO)}">
 <meta property="og:image" content="${esc(o.image || 'https://wootw.com/shop-logo.png')}"><meta property="og:type" content="website"><meta property="og:locale" content="zh_TW">
-<link rel="icon" href="/favicon.png"><link rel="stylesheet" href="/shop.css?v=2"></head><body>
+<link rel="icon" href="/favicon.png"><link rel="stylesheet" href="/shop.css?v=3"></head><body>
 ${o.preview ? '<div class="preview">預覽模式：衣窩商城尚未開放，只有 GM 看得到；測試商品只在預覽時出現。</div>' : ''}
 <div class="announce" aria-live="polite">${ANNOUNCE.map((t, i) => `<span${i ? '' : ' class="on"'}>${esc(t)}</span>`).join('')}</div>
 <header class="top"><div class="wrap">
@@ -182,8 +182,10 @@ const d=await r.json().catch(()=>({}));if(d.ok){b.classList.toggle('on',d.faved)
 
 function priceHtml(p: Product, big = false) {
   const sale = p.original_price_twd && p.original_price_twd > p.price_twd;
-  const off = sale ? Math.round((1 - p.price_twd / p.original_price_twd!) * 100) : 0;
-  return `<span class="price${big ? ' big' : ''}${sale ? ' sale' : ''}">${ntd(p.price_twd)}${sale ? ` <s>${ntd(p.original_price_twd!)}</s>${off >= 5 ? ` <em>-${off}%</em>` : ''}` : ''}</span>`;
+  // 有優惠：先放原價（刪除線），再放紅色優惠價
+  return sale
+    ? `<span class="price${big ? ' big' : ''} sale"><s>${ntd(p.original_price_twd!)}</s><b>${ntd(p.price_twd)}</b></span>`
+    : `<span class="price${big ? ' big' : ''}"><b>${ntd(p.price_twd)}</b></span>`;
 }
 
 function card(p: Product, faved = false) {
