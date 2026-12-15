@@ -29,6 +29,15 @@ bucket_name = "wooo-images"
 [ai]
 binding = "AI"
 
+# Two Strangers（/two-strangers/）匿名聊天：整個服務一個 Durable Object（src/strangers.ts），2026-12-15 從 nantwstudio.com 搬過來
+[[durable_objects.bindings]]
+name = "STRANGERS"
+class_name = "StrangersHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["StrangersHub"]
+
 # 每分鐘檢查一次：到時間的內容帳號發文、互動；每 30 分鐘抓新聞
 [triggers]
 crons = ["* * * * *"]

@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Two Strangers GM 後台</title>
+<style>
+:root{--bg:#0b0f1a;--card:#141a2a;--card2:#1b2236;--line:#2a3350;--tx:#e8edfb;--mut:#8f9ab8;--blue:#4fb0ff;--pink:#ff6fa3;--ok:#35c97a;--bad:#ff5d73;--warn:#fbbf24}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.55 system-ui,"Noto Sans TC","Microsoft JhengHei",sans-serif}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:8px;padding:6px 12px;background:var(--card2);border:1px solid var(--line)}
+button:hover{filter:brightness(1.2)}button.pri{background:var(--blue);color:#04101e;border-color:var(--blue);font-weight:700}
+button.bad{background:#4a1d2a;border-color:#7a2a40;color:#ffb3c2}button.sm{padding:3px 9px;font-size:12.5px}
+input,select,textarea{background:#0f1424;border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.wrap{padding:14px 16px;max-width:1400px;margin:0 auto}
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.top h1{font-size:18px;margin:0;font-weight:700}.top .sp{flex:1}
+.conn{font-size:12.5px;color:var(--mut)}.conn b{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--bad);margin-right:5px}.conn.on b{background:var(--ok);box-shadow:0 0 6px var(--ok)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.cardn{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.cardn small{color:var(--mut);display:block}.cardn b{font-size:26px;line-height:1.2}
+.cardn.hot b{color:var(--pink)}.cardn.ok b{color:var(--ok)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.tabs button.on{background:var(--blue);color:#04101e;border-color:var(--blue);font-weight:700}
+.nb{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--bad);color:#fff;font-size:11px;margin-left:5px}
+.pane{display:none}.pane.on{display:block}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--mut);font-weight:600;font-size:12.5px;background:var(--card2)}
+tr.flag td{background:#2a1a12}tr:hover td{background:#1a2133}
+.who{white-space:nowrap}.who .id{color:var(--mut);font-size:11.5px;font-family:ui-monospace,monospace}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:4px}.dot.off{background:var(--bad)}
+.acts{display:flex;gap:5px;flex-wrap:wrap}
+.empty{color:var(--mut);padding:20px;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.hint{color:var(--mut);font-size:12.5px;margin:6px 0 10px}
+.rep{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.rep.done{opacity:.55}.rep .log{background:#0f1424;border-radius:8px;padding:8px 10px;margin:8px 0;max-height:220px;overflow:auto;font-size:13px}
+.rep .log div{margin:2px 0}.rep .log .t{color:var(--pink)}
+.tag{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:6px;background:var(--card2);border:1px solid var(--line);margin-right:4px}
+.tag.bad{background:#4a1d2a;border-color:#7a2a40;color:#ffb3c2}.tag.ok{background:#173a28;border-color:#1f6b45;color:#9ff0c4}
+/* 即時觀看 */
+#watch{position:fixed;top:0;right:0;width:min(560px,100%);height:100%;background:#0d1220;border-left:1px solid var(--line);display:none;flex-direction:column;z-index:10;box-shadow:-10px 0 40px #0008}
+#watch.on{display:flex}
+#wHead{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+#wHead .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#wMsgs{flex:1;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.wm{max-width:80%;padding:6px 11px;border-radius:14px;white-space:pre-wrap;word-wrap:break-word}
+.wm.a{align-self:flex-start;background:#173352;border-bottom-left-radius:4px}.wm.b{align-self:flex-end;background:#4a1f35;border-bottom-right-radius:4px}
+.wm.s{align-self:center;background:#3b2410;color:#fdba74;font-size:13px}
+.wm img{max-width:240px;max-height:260px;border-radius:10px;display:block;cursor:zoom-in}
+.wm small{display:block;color:var(--mut);font-size:10.5px;margin-top:2px}
+#wFoot{padding:10px 14px;border-top:1px solid var(--line);display:flex;gap:8px}#wFoot input{flex:1}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--card2);border:1px solid var(--line);padding:8px 16px;border-radius:10px;opacity:0;transition:opacity .2s;z-index:30;pointer-events:none}.toast.on{opacity:1}
+#big{position:fixed;inset:0;background:#000c;display:none;align-items:center;justify-content:center;z-index:40}#big.on{display:flex}#big img{max-width:94vw;max-height:92vh}
+.need{max-width:420px;margin:60px auto;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px}
+</style>
+</head>
+<body>
+<div class="wrap" id="app">
+  <div class="top">
+    <h1>💬 Two Strangers 管理</h1>
+    <span class="conn" id="conn"><b></b><span>連線中…</span></span>
+    <span class="sp"></span>
+    <label class="hint" style="margin:0">封鎖時間 <select id="dur"><option value="24">1 天</option><option value="168" selected>7 天</option><option value="720">30 天</option><option value="0">永久</option></select></label>
+    <a href="/two-strangers/" target="_blank" rel="noopener" style="color:var(--blue)">開啟聊天室 ↗</a>
+  </div>
+  <div class="rep" id="fakeBox" style="margin-bottom:14px"><b>人少時的熱鬧感</b>
+    <p class="hint">開著時：玩家看到的線上人數＝真實人數＋假人數（照台灣時間早晚、每 20 秒跳動）；一個人等太久、沒有其他真人在等，會配對到假的對象，幾秒後「對方離開了」。有真人一定先配真人。這裡和上面的數字都是真實的。</p>
+    <label><input type="checkbox" id="fkOn"> 開啟</label>　假人數 <input type="number" id="fkN" min="0" max="500" style="width:64px"> （半夜）～ <input type="number" id="fkM" min="0" max="500" style="width:64px"> （晚上尖峰）
+    <button class="pri" id="fkSave">儲存</button></div>
+  <div class="cards">
+    <div class="cardn ok"><small>目前線上人數（真實）</small><b id="sOnline">—</b><small id="sShown"></small></div>
+    <div class="cardn"><small>正在等待配對</small><b id="sWait">—</b></div>
+    <div class="cardn"><small>聊天房間數</small><b id="sRooms">—</b><small id="sAway"></small></div>
+    <div class="cardn"><small>今天配對次數</small><b id="sToday">—</b><small id="sDays"></small></div>
+    <div class="cardn hot"><small>未處理檢舉（24 小時）</small><b id="sRep">—</b></div>
+    <div class="cardn"><small>封鎖中</small><b id="sBans">—</b></div>
+    <div class="cardn hot"><small>疑似廣告玩家</small><b id="sSpam">—</b></div>
+  </div>
+  <div class="tabs" id="tabs">
+    <button data-p="rooms" class="on">聊天房間</button>
+    <button data-p="reports">檢舉<span class="nb" id="nbRep" hidden></span></button>
+    <button data-p="spam">疑似廣告<span class="nb" id="nbSpam" hidden></span></button>
+    <button data-p="bans">封鎖名單</button>
+  </div>
+  <div class="pane on" id="p-rooms"><p class="hint">每 5 秒自動更新。<span style="color:#fdba74">橘底</span>＝房間裡有人命中廣告關鍵字。按「觀看」即時看聊天內容（包含圖片）。</p><div id="roomList"></div></div>
+  <div class="pane" id="p-reports"><p class="hint">檢舉時會存下被檢舉當下最後 20 則文字訊息（<span style="color:var(--pink)">粉紅</span>＝被檢舉的人說的）。24 小時內被 3 個不同的人檢舉會自動停權 24 小時。紀錄保留 30 天。</p><div id="repList"></div></div>
+  <div class="pane" id="p-spam">
+    <p class="hint">命中下面的關鍵字（不分大小寫、忽略空白）：訊息會變成「[疑似廣告，已隱藏]」並記一次；同一句開場白在不同房間重複貼也會記一次。網址本來就會自動隱藏。</p>
+    <div style="display:grid;grid-template-columns:minmax(0,2fr) minmax(220px,1fr);gap:14px;align-items:start">
+      <div id="spamList"></div>
+      <div class="rep"><b>廣告關鍵字</b><p class="hint">一行一個</p><textarea id="kw" rows="12" style="width:100%"></textarea>
+        <p class="hint" style="margin-top:10px">命中 <input id="auto" type="number" min="0" max="50" style="width:64px"> 次自動停權 24 小時（0＝不自動，只標記）</p>
+        <button class="pri" id="kwSave">儲存關鍵字</button></div>
+    </div>
+  </div>
+  <div class="pane" id="p-bans">
+    <div class="rep"><b>手動封鎖</b><p class="hint">輸入瀏覽器識別碼或 IP 雜湊（從房間、檢舉、廣告列表複製）。封 IP 雜湊會擋掉同一個網路的所有人（學校、公司、手機網路可能是很多人共用），請小心使用。</p>
+      <div class="acts"><input id="banKey" placeholder="識別碼或 IP 雜湊" style="flex:1;min-width:220px"><input id="banWhy" placeholder="原因" style="width:160px"><button class="bad" id="banGo">封鎖</button></div></div>
+    <div id="banList"></div>
+  </div>
+</div>
+<div class="need" id="need" hidden><h2>請先用 GM 帳號登入</h2><p class="hint">這一頁只有 GM（站長的 Google 帳號）登入後能用。</p><a href="/admin" target="_top" style="color:var(--blue)">前往後台登入</a></div>
+
+<aside id="watch">
+  <div id="wHead">
+    <div class="row"><b id="wTitle">即時觀看</b><span class="sp" style="flex:1"></span><button id="wClose">✕ 關閉</button></div>
+    <div class="row" id="wWho"></div>
+    <div class="row"><button class="bad sm" id="wBanA">封鎖 A</button><button class="bad sm" id="wBanB">封鎖 B</button><button class="bad sm" id="wEnd">結束這個房間</button></div>
+  </div>
+  <div id="wMsgs"></div>
+  <div id="wFoot"><input id="wWarn" maxlength="200" placeholder="發管理員提醒給兩個人（例如：請友善聊天）"><button class="pri" id="wSend">送出提醒</button></div>
+</aside>
+<div id="big"><img alt=""></div>
+<div class="toast" id="toast"></div>
+
+<script>
+(()=>{
+"use strict";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const flag=cc=>cc&&/^[A-Z]{2}$/.test(cc)?String.fromCodePoint(...[...cc].map(c=>127397+c.charCodeAt())):"🌐";
+const dur=ms=>{ms=Math.max(0,ms);const m=Math.floor(ms/60000);return m<60?m+" 分":Math.floor(m/60)+" 時 "+(m%60)+" 分"};
+const tm=t=>new Date(t).toLocaleString("zh-TW",{hour12:false,month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});
+const toast=x=>{const e=$("#toast");e.textContent=x;e.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("on"),2200)};
+let ws=null,retry=0,tab="rooms",rooms=[],watching=null,wRoom=null,lastNow=Date.now(),skew=0;
+function send(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))}
+function connect(){
+  ws=new WebSocket((location.protocol==="https:"?"wss":"ws")+"://"+location.host+"/api/strangers-gm");
+  ws.onopen=()=>{retry=0;$("#conn").classList.add("on");$("#conn span").textContent="已連線";refresh(true);if(watching)send({t:"watch",rid:watching})};
+  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}on(m)};
+  ws.onclose=async()=>{$("#conn").classList.remove("on");$("#conn span").textContent="重新連線中…";
+    if(retry===0){const r=await fetch("/api/strangers-gm",{credentials:"same-origin"}).catch(()=>null);if(r&&r.status===401){$("#app").hidden=true;$("#need").hidden=false;return}}
+    setTimeout(connect,Math.min(10000,800*++retry))};
+}
+function refresh(all){send({t:"stats"});if(tab==="rooms"||all)send({t:"rooms"});if(all){send({t:"reports"});send({t:"spam"});send({t:"bans"});send({t:"kw"})}}
+setInterval(()=>refresh(false),5000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh(true)});
+$("#tabs").onclick=e=>{const b=e.target.closest("[data-p]");if(!b)return;tab=b.dataset.p;document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("on",x===b));document.querySelectorAll(".pane").forEach(p=>p.classList.toggle("on",p.id==="p-"+tab));
+  send({t:tab==="rooms"?"rooms":tab})};
+const hours=()=>+$("#dur").value;
+function ban(keys,nick,why){keys=keys.filter(Boolean);if(!keys.length)return;
+  const h=hours();if(!confirm(`封鎖「${nick||keys[0]}」${h?h/24+" 天":"永久"}？\n會同時封鎖瀏覽器識別碼和 IP 雜湊，線上的話會立刻被踢出。`))return;
+  send({t:"ban",keys,hours:h,why:why||"GM 停權",nick:nick||""});setTimeout(()=>refresh(true),300)}
+function who(r,s){const p=s?"b_":"a_";const on=r[p+"on"];return `<span class="who"><span class="dot ${on?"":"off"}" title="${on?"在線":"斷線中"}"></span>${flag(r[p+"cc"])} <b>${esc(r[p+"nick"]||"陌生人")}</b> <span class="id" title="識別碼 / IP 雜湊">${esc(String(r[p+"id"]).slice(0,10))} · ${esc(String(r[p+"ip"]).slice(0,8))}</span></span>`}
+function on(m){
+  switch(m.t){
+    case "stats":
+      $("#sOnline").textContent=m.online;$("#sShown").textContent=m.fake&&m.fake.on?`玩家看到 ${m.shown}`:"";if(m.fake&&!fkTouched){$("#fkOn").checked=!!m.fake.on;$("#fkN").value=m.fake.n;$("#fkM").value=m.fake.m};$("#sWait").textContent=m.waiting;$("#sRooms").textContent=m.rooms;$("#sAway").textContent=m.away?`其中 ${m.away} 間有人斷線中`:"";
+      $("#sToday").textContent=m.days[0][1];$("#sDays").textContent="近 7 天："+m.days.map(d=>d[1]).reverse().join(" · ");
+      $("#sRep").textContent=m.repOpen;$("#sBans").textContent=m.bans;$("#sSpam").textContent=m.spam;
+      $("#nbRep").hidden=!m.repOpen;$("#nbRep").textContent=m.repOpen;$("#nbSpam").hidden=!m.spam;$("#nbSpam").textContent=m.spam;break;
+    case "rooms":
+      rooms=m.list;skew=Date.now()-m.now;
+      $("#roomList").innerHTML=rooms.length?`<table><tr><th>聊了多久</th><th>A</th><th>B</th><th>訊息</th><th></th></tr>${rooms.map((r,i)=>`<tr class="${r.flag?"flag":""}"><td>${dur(m.now-r.start)}<div class="id" style="color:var(--mut);font-size:11.5px">${tm(r.start)}</div></td><td>${who(r,0)}</td><td>${who(r,1)}</td><td>${r.n}${r.flag?' <span class="tag bad">廣告</span>':""}</td>
+        <td><div class="acts"><button class="pri sm" data-w="${i}">觀看</button><button class="sm" data-e="${i}">結束</button><button class="bad sm" data-ba="${i}">封鎖 A</button><button class="bad sm" data-bb="${i}">封鎖 B</button></div></td></tr>`).join("")}</table>`:'<div class="empty">目前沒有聊天房間</div>';break;
+    case "hist":openWatch(m.room,m.msgs);break;
+    case "gm":if(wRoom&&m.rid===wRoom.rid){addW(m.m);}break;
+    case "gmst":if(wRoom&&m.rid===wRoom.rid){wRoom[(m.side?"b":"a")+"_on"]=!!m.on;wWho();addW({side:2,k:"note",x:(m.side?"B":"A")+(m.on?" 重新連上了":" 斷線了"),at:Date.now()})}break;
+    case "gend":if(wRoom&&m.rid===wRoom.rid){addW({side:2,k:"note",x:"這個房間已經結束了（訊息已刪除）",at:Date.now()});wRoom.ended=1}send({t:"rooms"});break;
+    case "reports":
+      $("#repList").innerHTML=m.list.length?m.list.map(r=>`<div class="rep ${r.done?"done":""}"><div class="acts" style="align-items:center"><b>${flag(r.tgt_cc)} ${esc(r.tgt_nick||"陌生人")}</b><span class="tag">${esc(({harass:"騷擾謾罵",sexual:"色情",spam:"廣告詐騙",minor:"疑似未成年",other:"其他"})[r.why]||r.why)}</span>${r.banned?'<span class="tag bad">封鎖中</span>':""}${r.done?'<span class="tag ok">已處理</span>':""}<span class="id" style="color:var(--mut);font-size:12px">${tm(r.at)} · ${esc(r.tgt_id.slice(0,10))} · ${esc(r.tgt_ip.slice(0,8))}</span><span style="flex:1"></span>
+        <button class="bad sm" data-rb="${esc(r.tgt_id)}|${esc(r.tgt_ip)}|${esc(r.tgt_nick)}|檢舉：${esc(r.why)}">封鎖</button>${r.done?"":`<button class="sm" data-rd="${r.id}">標記已處理</button>`}</div>
+        <div class="log">${r.log.length?r.log.map(([isT,x])=>`<div class="${isT?"t":""}">${isT?"被檢舉者":"檢舉者"}：${esc(x)}</div>`).join(""):'<div style="color:var(--mut)">（沒有文字訊息）</div>'}</div></div>`).join(""):'<div class="empty">沒有檢舉</div>';break;
+    case "spam":
+      $("#spamList").innerHTML=m.list.length?`<table><tr><th>玩家</th><th>關鍵字</th><th>重複開場白</th><th>最近內容</th><th></th></tr>${m.list.map(s=>`<tr><td class="who"><span class="dot ${s.online?"":"off"}"></span>${flag(s.cc)} <b>${esc(s.nick||"陌生人")}</b><div class="id" style="color:var(--mut);font-size:11.5px">${esc(s.id.slice(0,10))} · ${esc(String(s.ip).slice(0,8))} · ${tm(s.last)}</div>${s.banned?'<span class="tag bad">封鎖中</span>':""}</td><td>${s.hits}</td><td>${s.rep}</td><td style="max-width:280px">${esc(s.sample)}</td>
+        <td><div class="acts"><button class="bad sm" data-rb="${esc(s.id)}|${esc(s.ip)}|${esc(s.nick)}|刷廣告">移除並封鎖</button><button class="sm" data-sc="${esc(s.id)}">清除紀錄</button></div></td></tr>`).join("")}</table>`:'<div class="empty">目前沒有疑似廣告的玩家</div>';break;
+    case "bans":
+      $("#banList").innerHTML=m.list.length?`<table><tr><th>對象</th><th>原因</th><th>到期</th><th>由誰</th><th></th></tr>${m.list.map(b=>`<tr><td><b>${esc(b.nick||"—")}</b><div class="id" style="color:var(--mut);font-size:11.5px;font-family:ui-monospace,monospace">${esc(b.k)}</div></td><td>${esc(b.why)}</td><td>${b.until>Date.now()+50*365*86400000?"永久":tm(b.until)}</td><td>${esc(b.by)}</td><td><button class="sm" data-ub="${esc(b.k)}">解除</button></td></tr>`).join("")}</table>`:'<div class="empty">沒有封鎖中的對象</div>';break;
+    case "kw":$("#kw").value=m.kw.join("\n");$("#auto").value=m.auto;break;
+    case "ok":toast(m.x||"完成");break;
+  }
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+  if(d.w!=null){watching=rooms[+d.w].rid;send({t:"watch",rid:watching})}
+  if(d.e!=null){const r=rooms[+d.e];if(confirm("結束這個房間？兩個人都會看到「管理員結束了聊天」。"))send({t:"end",rid:r.rid})}
+  if(d.ba!=null){const r=rooms[+d.ba];ban([r.a_id,r.a_ip],r.a_nick)}
+  if(d.bb!=null){const r=rooms[+d.bb];ban([r.b_id,r.b_ip],r.b_nick)}
+  if(d.rb){const [id,ip,nick,why]=d.rb.split("|");ban([id,ip],nick,why)}
+  if(d.rd){send({t:"rdone",id:+d.rd});setTimeout(()=>send({t:"stats"}),200)}
+  if(d.sc){send({t:"spamclear",id:d.sc});setTimeout(()=>send({t:"stats"}),200)}
+  if(d.ub){if(confirm("解除封鎖？"))send({t:"unban",k:d.ub});setTimeout(()=>send({t:"stats"}),200)}
+});
+let fkTouched=false;["fkOn","fkN","fkM"].forEach(i=>$("#"+i).addEventListener("input",()=>fkTouched=true));
+$("#fkSave").onclick=()=>{send({t:"fakeset",on:$("#fkOn").checked,n:+$("#fkN").value,m:+$("#fkM").value});fkTouched=false;toast("已儲存")};
+$("#kwSave").onclick=()=>{send({t:"kwset",kw:$("#kw").value.split("\n").map(s=>s.trim()).filter(Boolean),auto:+$("#auto").value||0});toast("已儲存")};
+$("#banGo").onclick=()=>{const k=$("#banKey").value.trim();if(!k)return;ban([k],"",$("#banWhy").value.trim()||"GM 停權");$("#banKey").value=""};
+// ---------- 即時觀看
+function wWho(){$("#wWho").innerHTML=`A ${who(wRoom,0)}<br>B ${who(wRoom,1)}`}
+function openWatch(room,msgs){wRoom=room;$("#watch").classList.add("on");$("#wTitle").textContent="即時觀看 · 開始於 "+tm(room.start);wWho();$("#wMsgs").innerHTML="";msgs.forEach(addW)}
+function addW(m){
+  const d=document.createElement("div");d.className="wm "+(m.side===0?"a":m.side===1?"b":"s");
+  if(m.k==="img"){const im=new Image();im.src=m.x;im.onclick=()=>{$("#big img").src=m.x;$("#big").classList.add("on")};d.appendChild(im)}
+  else d.textContent=(m.k==="sys"?"📢 管理員提醒：":m.k==="note"?"— ":"")+m.x;
+  const s=document.createElement("small");s.textContent=(m.side===0?"A":m.side===1?"B":"")+" "+new Date(m.at).toLocaleTimeString("zh-TW",{hour12:false});d.appendChild(s);
+  const box=$("#wMsgs"),stick=box.scrollTop+box.clientHeight>box.scrollHeight-60;box.appendChild(d);if(stick)box.scrollTop=box.scrollHeight;
+}
+$("#wClose").onclick=()=>{watching=null;wRoom=null;$("#watch").classList.remove("on");send({t:"unwatch"})};
+$("#big").onclick=()=>$("#big").classList.remove("on");
+$("#wSend").onclick=()=>{const x=$("#wWarn").value.trim();if(!x||!wRoom)return;send({t:"warn",rid:wRoom.rid,x});$("#wWarn").value=""};
+$("#wWarn").onkeydown=e=>{if(e.key==="Enter")$("#wSend").click()};
+$("#wEnd").onclick=()=>{if(wRoom&&confirm("結束這個房間？"))send({t:"end",rid:wRoom.rid})};
+$("#wBanA").onclick=()=>wRoom&&ban([wRoom.a_id,wRoom.a_ip],wRoom.a_nick);
+$("#wBanB").onclick=()=>wRoom&&ban([wRoom.b_id,wRoom.b_ip],wRoom.b_nick);
+connect();
+})();
+</script>
+</body>
+</html>

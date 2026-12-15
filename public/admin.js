@@ -3,7 +3,7 @@
 
 async function adminPage(tab) {
   if (!S.me || S.me.role !== 'gm') { shell('', h('main', { class: 'main' }, h('div', { class: 'empty glass' }, '只有 GM 可以使用後台'))); return; }
-  const tabs = [['dashboard', '儀表板'], ['users', '用戶管理'], ['posts', '內容管理'], ['reports', '檢舉處理'], ['appeals', '申訴'], ['boards', '分類版'], ['content', '✦ 內容帳號'], ['queue', '排程發文'], ['shop', '衣窩商城'], ['news', '新聞來源'], ['server', '伺服器'], ['audit', '操作紀錄']];
+  const tabs = [['dashboard', '儀表板'], ['users', '用戶管理'], ['posts', '內容管理'], ['reports', '檢舉處理'], ['appeals', '申訴'], ['boards', '分類版'], ['content', '✦ 內容帳號'], ['queue', '排程發文'], ['shop', '衣窩商城'], ['news', '新聞來源'], ['strangers', '💬 匿名聊天'], ['server', '伺服器'], ['audit', '操作紀錄']];
   const nav = h('nav', { 'aria-label': '後台選單' },
     h('a', { href: '/', style: 'margin-bottom:12px' }, '← 回到網站'),
     tabs.map(([k, l]) => h('a', { href: k === 'dashboard' ? '/admin' : `/admin/${k}`, class: tab === k ? 'active' : '' }, l)));
@@ -66,6 +66,12 @@ function meter(label, value, limit, fmtV = (x) => x.toLocaleString()) {
 }
 
 const ADMIN = {
+  // Two Strangers 匿名聊天的 GM 後台（/two-strangers/gm.html：線上人數、房間、即時觀看、檢舉、廣告、封鎖、熱鬧感設定）
+  async strangers(main) {
+    main.replaceChildren(h('h1', null, '💬 匿名聊天（Two Strangers）'),
+      h('p', { class: 'muted' }, h('a', { href: '/two-strangers/', target: '_blank', rel: 'noopener' }, '打開聊天室 ↗')),
+      h('iframe', { src: '/two-strangers/gm.html', title: 'Two Strangers GM 後台', style: 'width:100%;height:calc(100vh - 170px);min-height:600px;border:0;border-radius:12px;background:#111' }));
+  },
   async shop(main) {
     const d = await api('GET', '/api/admin/shop/status');
     const p = d.products;

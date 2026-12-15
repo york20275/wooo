@@ -92,3 +92,16 @@
 - `wooo/`：完整原始碼（不含 node_modules、.wrangler、.dev.vars）。`npm install` 後即可開發。
 - `wooo.bundle`：完整 git 歷史（`git clone wooo.bundle wooo` 可還原）。
 - `README.md`：原本的部署說明（第一次上線、deploy.bat 等）。
+
+## Two Strangers 匿名聊天（/two-strangers/，2026-12-15 從 nantwstudio.com 搬過來）
+
+- 免登入的一對一匿名文字聊天，名稱就叫 Two Strangers，副標題「匿名相遇，隨心暢聊」。站上左側選單「💬 匿名聊天」、右側欄卡片可以進去。舊網址 nantwstudio.com/two-strangers/ 永久轉址（301）到這裡。
+- 頁面是獨立的靜態檔（不走 app.js 的單頁路由；`app.js` 的連結攔截跳過 `/two-strangers`）：`public/two-strangers/index.html`、文字 `i18n.js`（12 種語言）、字型 `font/`（粉圓體，OFL）。
+  **改了 index.html 或 i18n.js 之後跑 `node scripts/ts-prerender.mjs`**：重產 11 種語言的網頁 `public/two-strangers/<語言>/`（SEO 用，不要手改），改 i18n.js 要把 index.html 的 `i18n.js?v=` 加 1。sitemap（`src/og.ts`）有列這 12 頁。
+- 伺服器：Durable Object `StrangersHub`（`src/strangers.ts`，整個服務一個實體，SQLite：rooms／msgs／reports／bans／spam／kv），入口 `src/index.ts` 的 `/api/strangers`（只傳 IP 雜湊、國家代碼）、`/api/strangers-gm`（只有 role=gm）。協定寫在 strangers.ts 開頭。
+- 房間保留：重新整理、斷線用同一個瀏覽器識別碼接回；斷線 10 分鐘或任一方離開＝結束、訊息全刪。圖片聊滿 10 分鐘才能傳。聊超過 1 小時離開要再確認。音效：配到人、新訊息（右上 🔔 可關）。
+- 廣告關鍵字、檢舉（附最後 20 則當證據，保留 30 天）、3 人檢舉自動停權 24 小時。
+- **GM 後台**：/admin 的「💬 匿名聊天」分頁（iframe `public/two-strangers/gm.html`）：線上人數、房間、即時觀看、管理員提醒、檢舉、疑似廣告、封鎖名單。
+- 人少時的熱鬧感（站長要求）：玩家看到的線上人數＝真實＋假人數（`showN`）；等太久又沒其他真人在等，會配到假對象、幾秒後「對方離開了」（真人優先）。GM 後台最上面可以關、調範圍，後台的數字都是真實的。
+- 隱私說明：寫「聊天中暫存、離開就刪、檢舉保留證據 30 天」，**不能寫「不儲存」**；「管理員可以查看進行中的聊天」這句站長要求不寫，也不要寫成「沒人看得到」。
+- 聊天室不做自動翻譯（站長：省 AI 額度）。國家／地區一律顯示，不能隱藏。

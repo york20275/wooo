@@ -105,6 +105,9 @@ export async function sitemap(env: Env, origin: string) {
     { loc: '/explore', freq: 'hourly', pri: '0.7' },
     { loc: '/about', freq: 'monthly', pri: '0.5' },
     { loc: '/transparency', freq: 'weekly', pri: '0.6' },
+    // Two Strangers 匿名聊天：繁中主頁＋11 種語言頁（scripts/ts-prerender.mjs 產生）
+    { loc: '/two-strangers/', freq: 'weekly', pri: '0.8' },
+    ...['zh-hans', 'en', 'ja', 'ko', 'es', 'pt', 'fr', 'de', 'vi', 'th', 'id'].map((l) => ({ loc: `/two-strangers/${l}/`, freq: 'weekly', pri: '0.7' })),
   ];
   const boards = await env.DB.prepare('SELECT slug FROM communities').all<any>();
   for (const b of boards.results) urls.push({ loc: `/c/${b.slug}`, freq: 'hourly', pri: '0.8' });

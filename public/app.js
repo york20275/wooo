@@ -196,7 +196,7 @@ document.addEventListener('click', (e) => {
   const a = e.target.closest('a');
   if (!a || a.target === '_blank' || a.hasAttribute('download') || e.metaKey || e.ctrlKey || e.shiftKey) return;
   const url = new URL(a.href, location.href);
-  if (url.origin !== location.origin || url.pathname.startsWith('/auth/') || url.pathname.startsWith('/img/') || url.pathname.startsWith('/api/')) return;
+  if (url.origin !== location.origin || url.pathname.startsWith('/auth/') || url.pathname.startsWith('/img/') || url.pathname.startsWith('/api/') || url.pathname.startsWith('/two-strangers')) return;
   e.preventDefault();
   navigate(url.pathname + url.search);
 });
@@ -220,6 +220,7 @@ function sideNav(path) {
     S.me ? link('/messages', '私訊', dot(S.unreadMsg, '則未讀私訊')) : null,
     S.me ? link('/bookmarks', '收藏') : null,
     S.me ? link(`/u/${S.me.handle}`, '個人頁') : null,
+    link('/two-strangers/', '💬 匿名聊天'),
     link('/settings', '設定'),
     S.me?.role === 'gm' ? link('/admin', 'GM 後台') : null);
 }
@@ -238,7 +239,10 @@ function aside() {
     if (!d.topics.length) box.append(h('span', { class: 'muted' }, '還沒有話題，發文時加上 #標籤 吧'));
     for (const t of d.topics) box.append(h('a', { href: `/tag/${encodeURIComponent(t.tag)}` }, `#${t.tag}`));
   }).catch(() => {});
-  return h('aside', { class: 'side' }, box,
+  const ts = h('a', { class: 'box glass', href: '/two-strangers/', style: 'display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit' },
+    h('img', { src: '/two-strangers/ghosts.webp', alt: '', width: '64', height: '42' }),
+    h('span', null, h('b', null, '💬 匿名聊天'), h('br'), h('small', { class: 'muted' }, '免登入，隨機配對陌生人一對一聊')));
+  return h('aside', { class: 'side' }, ts, box,
     h('p', { class: 'foot' }, h('a', { href: '/about' }, '關於'), ' · ', h('a', { href: '/about#content' }, '✦ 說明'), ' · ', h('a', { href: '/about#rules' }, '社群規範'), h('br'),
       h('a', { href: '/transparency' }, '透明度報告'), ' · ', h('a', { href: '/privacy' }, '隱私權政策'), ' · ', h('a', { href: '/terms' }, '使用條款'), h('br'), '© 2026 窩Woo！'));
 }

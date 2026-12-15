@@ -12,6 +12,7 @@ import { features } from './features';
 import { handleCron } from './content';
 import { robots, sitemap, withOg } from './og';
 import { shop, shopApi } from './shop';
+export { StrangersHub } from './strangers';
 
 const app = new Hono<AppEnv>();
 
@@ -56,6 +57,32 @@ app.onError((err, c) => {
   if (err instanceof HttpError) return c.json({ error: err.message }, err.status as any);
   console.error('Unhandled', err);
   return c.json({ error: '伺服器發生錯誤，請稍後再試' }, 500);
+});
+
+// Two Strangers 匿名聊天（/two-strangers/）：免登入的 WebSocket，轉進 Durable Object（src/strangers.ts）。
+// 不存原始 IP，只傳雜湊（檢舉、封鎖用）；國家代碼由 Cloudflare 判斷。x-ts-* 標頭一律先刪掉（x-ts-gm 只有 GM 入口能帶）。
+function strangersReq(c: any, extra: Record<string, string>) {
+  const h = new Headers(c.req.raw.headers);
+  for (const k of [...h.keys()]) if (k.startsWith('x-ts-')) h.delete(k);
+  for (const [k, v] of Object.entries(extra)) h.set(k, v);
+  return c.env.STRANGERS.get(c.env.STRANGERS.idFromName('hub')).fetch(new Request(c.req.url, { method: 'GET', headers: h }));
+}
+app.get('/api/strangers', async (c) => {
+  if (c.req.header('upgrade') !== 'websocket') return c.text('expected websocket', 426);
+  const id = c.req.query('id') || '';
+  if (!/^[A-Za-z0-9_-]{8,40}$/.test(id)) return c.text('bad id', 400);
+  const ip = c.req.header('cf-connecting-ip') || '';
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('woo-two-strangers|' + ip));
+  const iph = [...new Uint8Array(buf)].slice(0, 16).map((b) => b.toString(16).padStart(2, '0')).join('');
+  const cf: any = (c.req.raw as any).cf || {};
+  return strangersReq(c, { 'x-ts-id': id, 'x-ts-ip': iph, 'x-ts-cc': String(cf.country || '').toUpperCase(), 'x-ts-nick': (c.req.query('nick') || '').slice(0, 16) });
+});
+// GM 後台（/two-strangers/gm.html，在 /admin 的「匿名聊天」分頁裡）：只有 GM 能連
+app.get('/api/strangers-gm', async (c) => {
+  const u = c.get('user');
+  if (!u || u.role !== 'gm') return c.text('請先用 GM 帳號登入', 401);
+  if (c.req.header('upgrade') !== 'websocket') return c.text('expected websocket', 426);
+  return strangersReq(c, { 'x-ts-gm': (u.handle || u.id).slice(0, 40) });
 });
 
 app.route('/auth', auth);

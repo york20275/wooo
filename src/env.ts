@@ -3,6 +3,7 @@ export interface Env {
   IMAGES: R2Bucket;
   AI: Ai;
   ASSETS: Fetcher;
+  STRANGERS: DurableObjectNamespace;
   SITE_NAME: string;
   SITE_URL: string;
   GM_EMAILS: string;
