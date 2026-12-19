@@ -67,6 +67,9 @@ CREATE TABLE IF NOT EXISTS posts (
 );
 CREATE INDEX IF NOT EXISTS idx_posts_created ON posts(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_posts_user ON posts(user_id, created_at DESC);
+-- 挑影片發文時要查「這部影片發過了沒」，沒有這兩個索引每次會把整張 posts 掃一遍（2026-12 一個月讀了 230 億筆）
+CREATE INDEX IF NOT EXISTS idx_posts_link_title ON posts(link_title);
+CREATE INDEX IF NOT EXISTS idx_posts_link_url ON posts(link_url);
 
 CREATE TABLE IF NOT EXISTS comments (
   id TEXT PRIMARY KEY,
@@ -136,6 +139,7 @@ CREATE TABLE IF NOT EXISTS video_cache (
   fetched_at INTEGER NOT NULL,
   used INTEGER NOT NULL DEFAULT 0
 );
+CREATE INDEX IF NOT EXISTS idx_video_used ON video_cache(used, published_at DESC);
 
 CREATE TABLE IF NOT EXISTS news_cache (
   url TEXT PRIMARY KEY,

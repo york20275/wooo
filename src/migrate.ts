@@ -14,6 +14,10 @@ const STEPS: string[] = [
   'CREATE INDEX IF NOT EXISTS idx_post_queue_due ON post_queue (posted_id, publish_at)',
   'CREATE TABLE IF NOT EXISTS comment_queue (id TEXT PRIMARY KEY, post_id TEXT NOT NULL, text TEXT NOT NULL, due_at INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0)',
   'CREATE INDEX IF NOT EXISTS idx_comment_queue_due ON comment_queue (done, due_at)',
+  // 挑影片發文查「發過了沒」用（沒有索引時每次掃整張 posts，2026-12 一個月讀了 230 億筆）
+  'CREATE INDEX IF NOT EXISTS idx_posts_link_title ON posts (link_title)',
+  'CREATE INDEX IF NOT EXISTS idx_posts_link_url ON posts (link_url)',
+  'CREATE INDEX IF NOT EXISTS idx_video_used ON video_cache (used, published_at DESC)',
 ];
 
 export async function migrate(env: Env) {
