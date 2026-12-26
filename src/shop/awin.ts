@@ -62,6 +62,7 @@ const NAME_TYPE: [string, RegExp][] = [
   ['acc', W(['bag', 'handbag', 'tote', 'backpack', 'hat', 'cap', 'beanie', 'scarf', 'belt', 'necklace', 'earrings?', 'bracelet', 'ring', 'socks', 'wallet', 'sunglasses', 'hair clip', 'sneakers?', 'sandals?', 'shoes'])],
 ];
 export function classify(category: string, name: string): { gender: Gender; category: string } | null {
+  if (/^\s*(health & beauty|home & garden)/i.test(category)) return null; // 美妝保養、居家分類一律不收
   if (NAME_NOT.test(name)) return null;
   const hit = NAME_TYPE.find(([, re]) => re.test(name));
   if (!hit) return null;
