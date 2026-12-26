@@ -22,6 +22,7 @@ export interface Env {
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_JWK?: string;
   VAPID_SUBJECT?: string;
+  AWIN_FEED_URL?: string;
 }
 
 export interface User {

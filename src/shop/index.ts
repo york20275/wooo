@@ -399,5 +399,5 @@ export async function shopStatus(env: Env) {
     q('SELECT COUNT(*) AS n FROM shop_favorites'),
   ]);
   const top = (await env.DB.prepare('SELECT p.id, p.title, COUNT(*) AS n FROM shop_clicks c JOIN shop_products p ON p.id = c.product_id WHERE c.created_at > ? GROUP BY p.id ORDER BY n DESC LIMIT 10').bind(since).all()).results;
-  return { enabled: s.shop_enabled === '1', products: { real, test, women, men }, clicks7, favorites: favs, top, banners: { shop_banner_women: s.shop_banner_women || '', shop_banner_men: s.shop_banner_men || '' } };
+  return { enabled: s.shop_enabled === '1', products: { real, test, women, men }, clicks7, favorites: favs, top, banners: { shop_banner_women: s.shop_banner_women || '', shop_banner_men: s.shop_banner_men || '' }, awin: { configured: !!env.AWIN_FEED_URL, last: s.shop_last_sync ? JSON.parse(s.shop_last_sync) : null }, usd_twd: s.usd_twd || '32' };
 }

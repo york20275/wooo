@@ -108,8 +108,18 @@ const ADMIN = {
         h('div', { class: 'row', style: 'gap:8px;margin-top:12px' }, btn('重新產生測試商品', '/api/admin/shop/mock-seed'), btn('刪除全部測試商品', '/api/admin/shop/mock-clear', '確定刪除全部測試商品？正式商品不受影響。'), msg)),
       h('section', { class: 'card glass' }, h('h2', null, '近 7 天熱門點擊'),
         d.top.length ? table(['商品', '點擊'], d.top.map((r) => h('tr', null, h('td', null, h('a', { href: `/shop/product/${r.id}`, target: '_blank' }, r.title)), h('td', null, String(r.n))))) : h('p', { class: 'muted' }, '還沒有點擊紀錄')),
-      h('section', { class: 'card glass' }, h('h2', null, '聯盟平台'),
-        h('p', { class: 'muted' }, '目前只有測試用的 Mock Provider。Awin（YesStyle、Stylevana、LOOKFANTASTIC、Myprotein）審核通過、拿到 API 憑證後，會在這裡加入正式商品同步。')));
+      (() => {
+        const a = d.awin || {}; const last = a.last;
+        const rate = h('input', { value: d.usd_twd || '32', style: 'width:80px' });
+        return h('section', { class: 'card glass' }, h('h2', null, '聯盟平台：Awin（Stylevana）'),
+          h('p', null, a.configured ? '✅ 已設定商品資料網址（AWIN_FEED_URL）' : '⚠️ 還沒設定 AWIN_FEED_URL'),
+          h('p', { class: 'muted' }, last ? `上次同步：${new Date(last.at).toLocaleString('zh-TW')}｜${last.message}` : '還沒同步過。每天台灣時間 03:33 會自動同步一次。'),
+          h('div', { class: 'row', style: 'gap:8px;align-items:center' },
+            btn('立即同步商品', '/api/admin/shop/sync'),
+            h('a', { class: 'btn small ghost', href: '/api/admin/shop/awin-sample', target: '_blank' }, '檢查分類（前 3000 筆）'),
+            h('span', { class: 'muted' }, '美元匯率'), rate,
+            h('button', { class: 'btn small ghost', onclick: async () => { await api('PATCH', '/api/admin/settings', { usd_twd: rate.value.trim() }); toast('匯率已更新，下次同步生效'); } }, '儲存')));
+      })());
   },
   async queue(main) {
     const [d, bd] = await Promise.all([api('GET', '/api/admin/content/queue'), api('GET', '/api/communities')]);

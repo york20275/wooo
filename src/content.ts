@@ -9,6 +9,7 @@ import { migrate } from './migrate';
 import { pingIndexNow } from './indexnow';
 import { DEFAULT_CHANNELS, fetchVideos, takeVideo, type Video } from './videos';
 import { SEED_BATCHES } from './seedqueue';
+import { syncAwin } from './shop/awin';
 
 export const fetchNews = fetchNewsImpl;
 export const GROUPS = ['news', 'game', 'mixed', 'fun'] as const;
@@ -746,6 +747,8 @@ export async function handleCron(env: Env, _cron: string) {
     }
     await spreadAprilBatch(env).catch((e) => console.log('spread b1209', String(e)));
   }
+  // 衣窩商城：每天台灣時間 03:33 同步一次 Awin 商品資料
+  if (d.getUTCHours() === 19 && m === 33 && env.AWIN_FEED_URL) await syncAwin(env).catch((e) => console.log('awin sync', String(e)));
   // 每 30 分鐘通知搜尋引擎（IndexNow）收錄新文章
   if (m === 20 || m === 50) await pingIndexNow(env).catch((e) => console.log('indexnow', String(e)));
   // 頻道分兩批抓（免費方案每次最多 50 個對外請求）
