@@ -48,28 +48,30 @@ async function* csvRows(body: ReadableStream<Uint8Array>, gzip: boolean): AsyncG
   if (field !== '' || row.length) { row.push(field); yield row; }
 }
 
-const has = (s: string, words: string[]) => words.some((w) => s.includes(w));
 
-const NOT_FASHION = ['skin care', 'skincare', 'makeup', 'make-up', 'cosmetic', 'serum', 'toner', 'cleanser', 'sunscreen', 'mask pack', 'sheet mask', 'lipstick', 'foundation', 'cushion', 'shampoo', 'hair care', 'fragrance', 'perfume', 'supplement', 'nail', 'beauty', 'lotion', 'cream', 'essence', 'ampoule', 'moistur'];
-const FASHION = ['clothing', 'apparel', 'fashion', 'wear', 'dress', 'skirt', 'top', 'shirt', 'blouse', 'tee', 't-shirt', 'sweater', 'knit', 'cardigan', 'hoodie', 'sweatshirt', 'jacket', 'coat', 'blazer', 'pants', 'trousers', 'jeans', 'shorts', 'leggings', 'bag', 'handbag', 'backpack', 'hat', 'cap', 'scarf', 'belt', 'jewelry', 'jewellery', 'earring', 'necklace', 'bracelet', 'socks', 'shoes', 'sneaker'];
 
-/** 從分類文字判斷是不是服飾，以及性別和分類；不是服飾就回傳 null */
-export function classify(text: string): { gender: Gender; category: string } | null {
-  const s = ` ${text.toLowerCase()} `;
-  if (!has(s, FASHION)) return null;
-  // 分類路徑同時出現美妝字眼又沒有明確服飾分類，就當成美妝略過
-  if (has(s, NOT_FASHION) && !has(s, ['clothing', 'apparel', 'fashion'])) return null;
-  const men = /\b(men|mens|men's|male|homme)\b/.test(s) && !/\b(women|womens|women's|ladies)\b/.test(s);
+/** 判斷是不是服飾：商品名稱本身必須是衣服或配件（分類欄常常標錯，例如牙刷被歸到外套），再依分類和名稱判斷性別與分類 */
+const W = (words: string[]) => new RegExp(`\\b(${words.join('|')})\\b`, 'i');
+const NAME_NOT = W(['toothbrush', 'toothpaste', 'mouthwash', 'mouth wash', 'rinse', 'capsules?', 'tablets?', 'oil', 'serum', 'toner', 'cream', 'mask', 'cleanser', 'sunscreen', 'shampoo', 'lotion', 'essence', 'ampoule', 'lipstick', 'tint', 'balm', 'spray', 'gel', 'patch(es)?', 'pads?', 'set of', 'ml', 'mg']);
+const NAME_TYPE: [string, RegExp][] = [
+  ['dresses', W(['dress', 'dresses', 'jumpsuit', 'one-piece'])],
+  ['skirts', W(['skirt', 'skirts'])],
+  ['outer', W(['jacket', 'coat', 'blazer', 'cardigan', 'parka', 'vest', 'puffer', 'windbreaker'])],
+  ['pants', W(['pants', 'trousers', 'jeans', 'shorts', 'leggings', 'joggers?', 'slacks'])],
+  ['tops', W(['t-shirt', 'tee', 'shirt', 'blouse', 'sweater', 'hoodie', 'sweatshirt', 'camisole', 'tank top', 'polo', 'knit top', 'crop top'])],
+  ['acc', W(['bag', 'handbag', 'tote', 'backpack', 'hat', 'cap', 'beanie', 'scarf', 'belt', 'necklace', 'earrings?', 'bracelet', 'ring', 'socks', 'wallet', 'sunglasses', 'hair clip', 'sneakers?', 'sandals?', 'shoes'])],
+];
+export function classify(category: string, name: string): { gender: Gender; category: string } | null {
+  if (NAME_NOT.test(name)) return null;
+  const hit = NAME_TYPE.find(([, re]) => re.test(name));
+  if (!hit) return null;
+  const s = `${category} ${name}`;
+  const men = /\b(men|mens|men's|male|homme)\b/i.test(s) && !/\b(women|womens|women's|ladies)\b/i.test(s);
   const gender: Gender = men ? 'men' : 'women';
-  let category = '';
-  if (has(s, ['dress', 'one-piece', 'jumpsuit'])) category = gender === 'women' ? 'dresses' : 'tops';
-  else if (has(s, ['skirt'])) category = gender === 'women' ? 'skirts' : 'pants';
-  else if (has(s, ['jacket', 'coat', 'blazer', 'cardigan', 'outer', 'parka', 'vest', 'padding', 'puffer'])) category = 'outer';
-  else if (has(s, ['pants', 'trousers', 'jeans', 'shorts', 'leggings', 'jogger', 'slacks', 'bottom'])) category = 'pants';
-  else if (has(s, ['top', 'shirt', 'blouse', 'tee', 'sweater', 'knit', 'hoodie', 'sweatshirt', 'camisole', 'tank', 'polo'])) category = 'tops';
-  else if (has(s, ['bag', 'backpack', 'hat', 'cap', 'scarf', 'belt', 'jewel', 'earring', 'necklace', 'bracelet', 'ring', 'socks', 'accessor', 'wallet', 'sunglass', 'hair clip', 'shoes', 'sneaker', 'sandal'])) category = 'acc';
-  if (!category) return null;
-  return { gender, category };
+  let cat = hit[0];
+  if (gender === 'men' && cat === 'dresses') cat = 'tops';
+  if (gender === 'men' && cat === 'skirts') cat = 'pants';
+  return { gender, category: cat };
 }
 
 const num = (s: string | undefined) => {
@@ -95,7 +97,7 @@ export async function sampleAwin(env: Env, limit = 3000) {
     const get = (k: string) => r[header!.indexOf(k)] ?? '';
     const cat = [get('merchant_category'), get('category_name'), get('merchant_product_category_path')].filter(Boolean).join(' | ');
     cats[cat] = (cats[cat] || 0) + 1;
-    const c = classify(`${cat} ${get('product_name')}`);
+    const c = classify(cat, get('product_name'));
     if (c) fashion++;
     if (examples.length < 40 && c) examples.push({ cat, name: get('product_name').slice(0, 80), result: `${c.gender}/${c.category}` });
     if (++rows >= limit) break;
@@ -145,7 +147,7 @@ export async function syncAwin(env: Env): Promise<SyncResult> {
       const title = get('product_name');
       if (!extId || !title || !/^https:\/\//.test(link)) { result.skipped++; continue; }
       const cat = [get('merchant_category'), get('category_name'), get('merchant_product_category_path')].filter(Boolean).join(' | ');
-      const c = classify(`${cat} ${title}`);
+      const c = classify(cat, title);
       if (!c) continue;
       if (seen.has(extId)) continue;
       const currency = (get('currency') || 'USD').toUpperCase();
