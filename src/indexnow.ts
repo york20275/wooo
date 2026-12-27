@@ -10,10 +10,11 @@ export async function pingIndexNow(env: Env) {
   const urls = rows.map((r) => `${origin}/p/${r.id}`);
   if (!urls.length) return 0;
   urls.push(`${origin}/`);
-  const r = await fetch('https://api.indexnow.org/indexnow', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json; charset=utf-8' },
-    body: JSON.stringify({ host: new URL(origin).host, key: INDEXNOW_KEY, keyLocation: `${origin}/${INDEXNOW_KEY}.txt`, urlList: urls }),
-  });
-  return r.status;
+  const body = JSON.stringify({ host: new URL(origin).host, key: INDEXNOW_KEY, keyLocation: `${origin}/${INDEXNOW_KEY}.txt`, urlList: urls });
+  // 同時送給 IndexNow 共用端點和 Bing 自己的端點（Bing 後台只會記錄直接送給它的）
+  const send = (u: string) => fetch(u, { method: 'POST', headers: { 'content-type': 'application/json; charset=utf-8' }, body }).then((r) => r.status).catch(() => 0);
+  const [a, b] = await Promise.all([send('https://api.indexnow.org/indexnow'), send('https://www.bing.com/indexnow')]);
+  await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('indexnow_last', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+    .bind(JSON.stringify({ at: now(), urls: urls.length, indexnow: a, bing: b })).run().catch(() => {});
+  return b || a;
 }
