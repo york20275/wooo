@@ -10,7 +10,7 @@ import { admin } from './admin';
 import { mod } from './moderation';
 import { features } from './features';
 import { handleCron } from './content';
-import { robots, sitemap, withOg } from './og';
+import { postSitemap, robots, sitemap, withOg } from './og';
 import { shop, shopApi } from './shop';
 export { StrangersHub } from './strangers';
 
@@ -115,7 +115,12 @@ app.get('/album/:id', (c) => withOg(c.env, c.req.raw));
 app.get('/tag/:tag', (c) => withOg(c.env, c.req.raw));
 app.get('/c/:slug', (c) => withOg(c.env, c.req.raw));
 app.get(`/${INDEXNOW_KEY}.txt`, (c) => c.text(INDEXNOW_KEY));
-app.get('/robots.txt', (c) => c.text(robots(c.env.SITE_URL.startsWith('https://') ? c.env.SITE_URL : new URL(c.req.url).origin), 200, { 'cache-control': 'public, max-age=3600' }));
+app.get('/robots.txt', async (c) => c.text(await robots(c.env, c.env.SITE_URL.startsWith('https://') ? c.env.SITE_URL : new URL(c.req.url).origin), 200, { 'cache-control': 'public, max-age=3600' }));
+app.get('/:file{sitemap-posts-[0-9]+\\.xml}', async (c) => {
+  const n = parseInt((c.req.param('file') || '').replace(/\D/g, ''), 10);
+  const xml = n >= 1 ? await postSitemap(c.env, c.env.SITE_URL.startsWith('https://') ? c.env.SITE_URL : new URL(c.req.url).origin, n) : null;
+  return xml ? c.body(xml, 200, { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=21600' }) : c.notFound();
+});
 app.get('/sitemap.xml', async (c) => c.body(await sitemap(c.env, c.env.SITE_URL.startsWith('https://') ? c.env.SITE_URL : new URL(c.req.url).origin), 200, { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600' }));
 
 app.all('/api/*', (c) => c.json({ error: '找不到這個 API' }, 404));

@@ -10,18 +10,39 @@ async function metaFor(env: Env, path: string): Promise<Meta | null> {
   let m: RegExpMatchArray | null;
   if ((m = path.match(/^\/p\/([\w]+)$/))) {
     const p = await env.DB.prepare(
-      "SELECT p.text, p.title, p.kind, p.image_key, p.sensitive, p.created_at, p.like_count, p.comment_count, u.name, u.is_content FROM posts p JOIN users u ON u.id = p.user_id WHERE p.id = ? AND p.hidden = 0 AND u.status != 'banned'"
+      "SELECT p.id, p.text, p.title, p.kind, p.image_key, p.sensitive, p.created_at, p.like_count, p.comment_count, p.community_id, u.name, u.handle, u.is_content, c.name AS board, c.slug AS board_slug FROM posts p JOIN users u ON u.id = p.user_id LEFT JOIN communities c ON c.id = p.community_id WHERE p.id = ? AND p.hidden = 0 AND u.status != 'banned'"
     ).bind(m[1]).first<any>();
     if (!p) return null;
     if (p.sensitive) return { title: `${p.name} 在窩Woo！`, description: '這篇文章含敏感內容，需登入並確認年滿 18 歲才能查看。', image: null, type: 'article' };
-    const title = p.kind === 'blog' && p.title ? `${p.title}｜${p.name}` : `${p.name}${p.is_content ? ' ✦' : ''} 在窩Woo！`;
+    // 標題用文章開頭（搜尋結果比較看得出在講什麼），沒有文字才用作者名
+    const firstLine = (p.text || '').split('\n').map((s: string) => s.trim()).find(Boolean) || '';
+    const headline = p.kind === 'blog' && p.title ? p.title : clip(firstLine.replace(/^【[^】]*】/, ''), 34) || `${p.name} 的分享`;
+    const title = `${headline}｜${p.board ? `${p.board}・` : ''}窩Woo！`;
+    const [cm, rel] = await Promise.all([
+      env.DB.prepare("SELECT cm.text, cm.created_at, u.name FROM comments cm JOIN users u ON u.id = cm.user_id WHERE cm.post_id = ? AND cm.hidden = 0 AND u.status != 'banned' ORDER BY cm.created_at LIMIT 15").bind(p.id).all<any>(),
+      p.community_id
+        ? env.DB.prepare("SELECT p.id, p.text FROM posts p JOIN users u ON u.id = p.user_id WHERE p.community_id = ? AND p.id != ? AND p.hidden = 0 AND p.sensitive = 0 AND p.kind = 'post' AND u.status != 'banned' ORDER BY p.created_at DESC LIMIT 8").bind(p.community_id, p.id).all<any>()
+        : Promise.resolve({ results: [] as any[] }),
+    ]);
+    const url = `https://wootw.com/p/${p.id}`;
     return {
       title,
       description: clip(p.text || '（圖片）', 140),
       image: p.image_key ? `/img/${p.image_key}` : null,
       type: 'article',
-      jsonld: { '@context': 'https://schema.org', '@type': 'DiscussionForumPosting', headline: clip(p.title || p.text || '窩Woo！文章', 100), text: clip(p.text || '', 1000), author: { '@type': 'Person', name: p.name }, datePublished: new Date(p.created_at).toISOString(), interactionStatistic: [{ '@type': 'InteractionCounter', interactionType: 'https://schema.org/LikeAction', userInteractionCount: p.like_count }, { '@type': 'InteractionCounter', interactionType: 'https://schema.org/CommentAction', userInteractionCount: p.comment_count }] },
-      body: `<article><h1>${esc(title)}</h1><p>${esc(p.text || '')}</p></article>`,
+      jsonld: {
+        '@context': 'https://schema.org', '@type': 'DiscussionForumPosting', url, mainEntityOfPage: url,
+        headline: clip(headline, 100), text: clip(p.text || '', 1000),
+        author: { '@type': 'Person', name: p.name, url: `https://wootw.com/u/${p.handle}` },
+        datePublished: new Date(p.created_at).toISOString(),
+        ...(p.image_key ? { image: `https://wootw.com/img/${p.image_key}` } : {}),
+        interactionStatistic: [{ '@type': 'InteractionCounter', interactionType: 'https://schema.org/LikeAction', userInteractionCount: p.like_count }, { '@type': 'InteractionCounter', interactionType: 'https://schema.org/CommentAction', userInteractionCount: p.comment_count }],
+        ...(cm.results.length ? { comment: cm.results.map((x: any) => ({ '@type': 'Comment', text: clip(x.text || '', 300), author: { '@type': 'Person', name: x.name }, datePublished: new Date(x.created_at).toISOString() })) } : {}),
+      },
+      body: `<nav><a href="/">窩Woo！</a>${p.board_slug ? ` › <a href="/c/${esc(p.board_slug)}">${esc(p.board)}</a>` : ''}</nav>`
+        + `<article><h1>${esc(headline)}</h1><p>作者：<a href="/u/${esc(p.handle)}">${esc(p.name)}</a></p><p>${esc(p.text || '').replace(/\n/g, '<br>')}</p></article>`
+        + (cm.results.length ? `<section><h2>留言（${p.comment_count}）</h2><ul>${cm.results.map((x: any) => `<li>${esc(x.name)}：${esc(clip(x.text || '', 200))}</li>`).join('')}</ul></section>` : '')
+        + (rel.results.length ? `<section><h2>${esc(p.board || '')}的其他討論</h2><ul>${rel.results.map((x: any) => `<li><a href="/p/${x.id}">${esc(clip((x.text || '').split('\n')[0], 60))}</a></li>`).join('')}</ul></section>` : ''),
     };
   }
   if ((m = path.match(/^\/u\/([\w]+)$/))) {
@@ -39,23 +60,23 @@ async function metaFor(env: Env, path: string): Promise<Meta | null> {
   if ((m = path.match(/^\/c\/([a-z0-9-]+)$/))) {
     const c = await env.DB.prepare('SELECT id, name, description, icon FROM communities WHERE slug = ?').bind(m[1]).first<any>();
     if (!c) return null;
-    const posts = await env.DB.prepare("SELECT p.text, u.name FROM posts p JOIN users u ON u.id = p.user_id WHERE p.community_id = ? AND p.hidden = 0 AND p.sensitive = 0 AND u.status != 'banned' ORDER BY p.created_at DESC LIMIT 20").bind(c.id).all<any>();
+    const posts = await env.DB.prepare("SELECT p.id, p.text, u.name FROM posts p JOIN users u ON u.id = p.user_id WHERE p.community_id = ? AND p.hidden = 0 AND p.sensitive = 0 AND u.status != 'banned' ORDER BY p.created_at DESC LIMIT 20").bind(c.id).all<any>();
     return {
       title: `${c.icon} ${c.name}｜窩Woo！分類版`,
       description: clip(`${c.description || c.name}。在窩Woo！暢所欲言，不怕被亂刪。`, 140),
       image: null,
-      body: `<h1>${esc(c.name)}</h1><p>${esc(c.description || '')}</p><ul>${posts.results.map((x: any) => `<li>${esc(x.name)}：${esc(clip(x.text || '', 120))}</li>`).join('')}</ul>`,
+      body: `<h1>${esc(c.name)}</h1><p>${esc(c.description || '')}</p><ul>${posts.results.map((x: any) => `<li><a href="/p/${x.id}">${esc(clip((x.text || '').split('\\n')[0], 80))}</a>（${esc(x.name)}）</li>`).join('')}</ul>`,
     };
   }
   if ((m = path.match(/^\/tag\/(.+)$/))) {
     const tag = decodeURIComponent(m[1]).replace(/[%_]/g, '').slice(0, 20);
-    const posts = await env.DB.prepare("SELECT p.text, p.link_title, u.name FROM posts p JOIN users u ON u.id = p.user_id WHERE p.text LIKE ? AND p.hidden = 0 AND p.sensitive = 0 AND u.status != 'banned' ORDER BY p.created_at DESC LIMIT 20").bind(`%#${tag}%`).all<any>();
+    const posts = await env.DB.prepare("SELECT p.id, p.text, p.link_title, u.name FROM posts p JOIN users u ON u.id = p.user_id WHERE p.text LIKE ? AND p.hidden = 0 AND p.sensitive = 0 AND u.status != 'banned' ORDER BY p.created_at DESC LIMIT 20").bind(`%#${tag}%`).all<any>();
     const first = posts.results[0];
     return {
       title: `#${tag} 最新討論、影片與心得｜窩Woo！`,
       description: clip(`窩Woo！上關於 #${tag} 的最新文章、影片和網友討論。${first ? (first.link_title || first.text || '').split('\n')[0] : ''}`, 150),
       image: null,
-      body: `<h1>#${esc(tag)}</h1><ul>${posts.results.map((x: any) => `<li>${esc(x.name)}：${esc(clip((x.text || '').replace(/\n/g, ' '), 140))}${x.link_title ? `（${esc(clip(x.link_title, 80))}）` : ''}</li>`).join('')}</ul>`,
+      body: `<h1>#${esc(tag)}</h1><ul>${posts.results.map((x: any) => `<li><a href="/p/${x.id}">${esc(clip((x.text || '').replace(/\n/g, ' '), 140))}</a>（${esc(x.name)}）${x.link_title ? `（${esc(clip(x.link_title, 80))}）` : ''}</li>`).join('')}</ul>`,
     };
   }
   return null;
@@ -92,8 +113,25 @@ export async function withOg(env: Env, req: Request): Promise<Response> {
 }
 
 /** robots.txt */
-export function robots(origin: string) {
-  return `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin\nDisallow: /auth/\nDisallow: /settings\nDisallow: /messages\nDisallow: /notifications\n\nSitemap: ${origin}/sitemap.xml\n`;
+export async function robots(env: Env, origin: string) {
+  const n = await postSitemapPages(env).catch(() => 0);
+  const extra = Array.from({ length: n }, (_, i) => `Sitemap: ${origin}/sitemap-posts-${i + 1}.xml\n`).join('');
+  return `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin\nDisallow: /auth/\nDisallow: /settings\nDisallow: /messages\nDisallow: /notifications\nDisallow: /shop\n\nSitemap: ${origin}/sitemap.xml\n${extra}`;
+}
+
+const POSTS_PER_SITEMAP = 5000;
+const PUBLIC_POSTS = "FROM posts p JOIN users u ON u.id = p.user_id WHERE p.hidden = 0 AND p.sensitive = 0 AND p.kind != 'repost' AND u.status = 'active'";
+async function postSitemapPages(env: Env) {
+  const r = await env.DB.prepare(`SELECT COUNT(*) AS n ${PUBLIC_POSTS}`).first<{ n: number }>();
+  return Math.min(50, Math.ceil((r?.n || 0) / POSTS_PER_SITEMAP));
+}
+
+/** 全部公開文章的分頁 sitemap（每份 5000 篇，從舊到新，舊的那幾份內容不會再變） */
+export async function postSitemap(env: Env, origin: string, page: number) {
+  const rows = await env.DB.prepare(`SELECT p.id, p.created_at ${PUBLIC_POSTS} ORDER BY p.created_at ASC LIMIT ? OFFSET ?`).bind(POSTS_PER_SITEMAP, (page - 1) * POSTS_PER_SITEMAP).all<any>();
+  if (!rows.results.length) return null;
+  const day = (t: number) => new Date(t).toISOString().slice(0, 10);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${rows.results.map((p: any) => `<url><loc>${origin}/p/${p.id}</loc><lastmod>${day(p.created_at)}</lastmod></url>`).join('\n')}\n</urlset>`;
 }
 
 /** sitemap.xml：首頁、分類版、透明度報告、最近的公開文章與活躍用戶 */
