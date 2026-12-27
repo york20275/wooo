@@ -27,7 +27,8 @@ async function metaFor(env: Env, path: string): Promise<Meta | null> {
     const url = `https://wootw.com/p/${p.id}`;
     return {
       title,
-      description: clip(p.text || '（圖片）', 140),
+      // 短文的摘要太短，搜尋引擎會判斷描述不足：補上分類版、留言數和第一則留言
+      description: clip([p.text || '（圖片）', p.board ? `${p.board}討論` : '', p.comment_count ? `${p.comment_count} 則留言` : '', cm.results[0] ? `網友：${cm.results[0].text}` : '', '在窩Woo！暢所欲言'].filter(Boolean).join('｜'), 150),
       image: p.image_key ? `/img/${p.image_key}` : null,
       type: 'article',
       jsonld: {
